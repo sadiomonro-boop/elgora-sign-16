@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign Elgora #16</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #0f172a; color: #e2e8f0; }
+  .card { max-width: 560px; margin: 0 auto; background: #1e293b; border-radius: 14px; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { font-size: 15px; line-height: 1.5; color: #cbd5e1; }
+  .warn { background: #451a03; border: 1px solid #9a3412; border-radius: 10px; padding: 12px; font-size: 14px; }
+  .ok { background: #052e16; border: 1px solid #166534; border-radius: 10px; padding: 12px; font-size: 14px; }
+  button { display: block; width: 100%; padding: 15px; margin: 10px 0; font-size: 17px; font-weight: 700; border: none; border-radius: 12px; background: #2563eb; color: #fff; cursor: pointer; }
+  button:disabled { background: #475569; }
+  button.green { background: #16a34a; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 90px; border-radius: 10px; padding: 10px; font-size: 13px; background: #0f172a; color: #a5f3fc; border: 1px solid #334155; }
+  code { font-size: 13px; color: #fbbf24; word-break: break-all; }
+  .small { font-size: 13px; color: #94a3b8; }
+  .mono { font-family: monospace; font-size: 12px; word-break: break-all; color: #a5f3fc; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+  td { padding: 5px 4px; border-bottom: 1px solid #334155; vertical-align: top; }
+  td:first-child { color: #94a3b8; width: 34%; }
+  td:last-child { word-break: break-all; color: #e2e8f0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1 id="title">Elgora Bounty #16</h1>
+  <p id="desc">Memuat data…</p>
+  <div id="nodata" class="warn" style="display:none">Link ini tidak membawa data. Minta link terbaru dari Kira — tiap langkah memakai link baru.</div>
+  <div id="nowallet" class="warn" style="display:none">Dompet tidak terdeteksi di browser ini. Buka halaman ini di <b>Mises Browser</b> (atau browser MetaMask), di dompet yang memegang alamat di bawah.</div>
+
+  <div id="detail" style="display:none">
+    <table id="msgTable"></table>
+    <p class="small">Dompet: <code id="expAddr"></code><br>Jaringan: Base (chain 8453)</p>
+    <button id="connectBtn">1. Hubungkan Dompet</button>
+    <div id="addrBox" class="ok" style="display:none">Terhubung: <span id="addr" class="mono"></span><br><span id="addrCheck"></span></div>
+    <button id="actionBtn" class="green" disabled>2. Tanda Tangani Pesan Ini</button>
+    <div id="outBox" style="display:none">
+      <p><b id="outLabel">Hasilnya (salin semuanya):</b></p>
+      <textarea id="outText" readonly></textarea>
+      <button id="copyBtn">Salin</button>
+      <p class="small" id="outHint">Kirim hasilnya kembali ke Kira lewat WhatsApp <b>secepatnya</b>.</p>
+    </div>
+  </div>
+  <p id="err" class="small" style="color:#fca5a5"></p>
+</div>
+<script>
+var REQ = null;
+try {
+  var h = location.hash || "";
+  if (h.indexOf("#data=") === 0) {
+    var b = h.slice(6).replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    REQ = JSON.parse(atob(b));
+  }
+} catch (e) { REQ = null; }
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+var errEl = document.getElementById("err");
+function err(m) { errEl.textContent = m; }
+
+var isTx = !!(REQ && REQ.calls && REQ.calls.length > 0);
+var isTyped = !!(REQ && REQ.typed_data);
+
+if (!REQ || (!isTx && !isTyped)) {
+  document.getElementById("nodata").style.display = "block";
+  document.getElementById("desc").textContent = "Tidak ada data di link ini.";
+} else {
+  document.getElementById("detail").style.display = "block";
+  document.getElementById("expAddr").textContent = REQ.address;
+  var rows = [];
+  if (isTx) {
+    document.getElementById("title").textContent = "Elgora Bounty #16 — Kirim Transaksi Submit (Langkah 3 dari 3)";
+    document.getElementById("desc").textContent = "Langkah terakhir: kirim transaksi submit ke kontrak ElgoraHub. Ini SATU-SATUNYA langkah yang bayar gas (kecil, jaringan Base). Tidak ada token yang dikirim — nilainya 0 ETH, hanya biaya gas. Setelah terkirim, submission kamu tercatat on-chain.";
+    document.getElementById("actionBtn").textContent = "2. Kirim Transaksi Submit";
+    document.getElementById("outLabel").textContent = "Hash transaksi kamu (salin semuanya):";
+    document.getElementById("outHint").textContent = "Kirim hash transaksi ini kembali ke Kira lewat WhatsApp. Kira akan verifikasi submission kamu tercatat di Elgora.";
+    var c = REQ.calls[0];
+    rows.push("<tr><td>Kontrak</td><td>" + esc(c.to) + " (ElgoraHub)</td></tr>");
+    rows.push("<tr><td>Fungsi</td><td>" + esc(c.function_name || "submit") + "</td></tr>");
+    rows.push("<tr><td>Nilai dikirim</td><td>0 ETH (hanya gas)</td></tr>");
+    rows.push("<tr><td>Data</td><td>" + esc(String(c.data).slice(0, 66)) + "…</td></tr>");
+  } else {
+    var td = REQ.typed_data;
+    document.getElementById("title").textContent = "Elgora Bounty #16 — " + (REQ.kind || "Tanda Tangan");
+    var kindDesc = {
+      api_request_approval: "Persetujuan (gratis, bukan transaksi) supaya Elgora boleh menerima file submission kamu untuk bounty \u201CVerifiable source snapshot: three public agent-ecosystem sources\u201D ($20 USDC). Ini bukan pembayaran dan bukan pengiriman token."
+    }[REQ.kind] || "Tanda tangani pesan EIP-712 ini untuk Elgora bounty #16. Baca isi pesannya di bawah sebelum setuju.";
+    document.getElementById("desc").textContent = kindDesc;
+    var msg = td.message || {};
+    Object.keys(msg).forEach(function (k) {
+      var v = msg[k];
+      if (typeof v === "string" && v.length > 80) v = v.slice(0, 80) + "…";
+      rows.push("<tr><td>" + esc(k) + "</td><td>" + esc(v) + "</td></tr>");
+    });
+  }
+  document.getElementById("msgTable").innerHTML = rows.join("");
+
+  var account = null;
+  if (!window.ethereum) {
+    document.getElementById("nowallet").style.display = "block";
+    document.getElementById("connectBtn").disabled = true;
+  }
+  document.getElementById("connectBtn").onclick = async function () {
+    try {
+      err("");
+      var accs = await window.ethereum.request({ method: "eth_requestAccounts" });
+      account = accs[0];
+      document.getElementById("addr").textContent = account;
+      document.getElementById("addrCheck").textContent =
+        account.toLowerCase() === String(REQ.address).toLowerCase()
+          ? "Alamat cocok dengan dompet utama. Lanjut."
+          : "PERINGATAN: alamat ini BUKAN " + REQ.address.slice(0, 6) + "… — ganti akun dompet ke alamat yang benar sebelum lanjut.";
+      document.getElementById("addrBox").style.display = "block";
+      var chain = await window.ethereum.request({ method: "eth_chainId" });
+      if (parseInt(chain, 16) !== (REQ.chain_id || 8453)) {
+        try {
+          await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2105" }] });
+        } catch (e) { err("Ganti jaringan dompet ke Base (chain 8453) dulu, lalu coba lagi."); return; }
+      }
+      document.getElementById("actionBtn").disabled = false;
+    } catch (e) { err("Gagal menghubungkan dompet: " + (e && e.message ? e.message : e)); }
+  };
+  document.getElementById("actionBtn").onclick = async function () {
+    try {
+      err("");
+      if (!account) { err("Hubungkan dompet dulu."); return; }
+      var result;
+      if (isTx) {
+        var c = REQ.calls[0];
+        result = await window.ethereum.request({
+          method: "eth_sendTransaction",
+          params: [{ from: account, to: c.to, value: c.value || "0x0", data: c.data }]
+        });
+      } else {
+        result = await window.ethereum.request({
+          method: "eth_signTypedData_v4",
+          params: [account, JSON.stringify(REQ.typed_data)]
+        });
+      }
+      document.getElementById("outText").value = result;
+      document.getElementById("outBox").style.display = "block";
+      document.getElementById("actionBtn").disabled = true;
+    } catch (e) { err("Gagal/dibatalkan: " + (e && e.message ? e.message : e)); }
+  };
+  document.getElementById("copyBtn").onclick = async function () {
+    var t = document.getElementById("outText");
+    t.select();
+    try { await navigator.clipboard.writeText(t.value); document.getElementById("copyBtn").textContent = "Tersalin!"; }
+    catch (e) { document.execCommand("copy"); document.getElementById("copyBtn").textContent = "Tersalin!"; }
+  };
+}
+</script>
+</body>
+</html>
